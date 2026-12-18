@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>AFRIVERSE — Living Lagos</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#14221d;color:#fff;font-family:system-ui,Arial;overflow:hidden}
+#gameWrap{height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#top{width:min(100vw,960px);padding:8px 12px;display:flex;justify-content:space-between;align-items:center;background:#18382c}
+#title{font-weight:900;letter-spacing:2px;color:#ffcf4a}#money{font-weight:800;color:#ffe28a}
+canvas{display:block;width:min(100vw,960px);height:auto;max-height:calc(100dvh - 150px);background:#8ac6a0;touch-action:none}
+#bottom{width:min(100vw,960px);display:flex;justify-content:space-between;align-items:center;padding:8px;background:#18382c;gap:8px}
+button{border:0;border-radius:12px;padding:10px 14px;background:#f3bd43;color:#25352b;font-weight:800;font-size:14px}
+#pad{display:grid;grid-template-columns:42px 42px 42px;grid-template-rows:34px 34px;gap:3px}
+#pad button{padding:2px;font-size:18px}#up{grid-column:2}#left{grid-column:1;grid-row:2}#down{grid-column:2;grid-row:2}#right{grid-column:3;grid-row:2}
+#hint{font-size:12px;opacity:.9;text-align:center;flex:1}
+</style></head>
+<body><div id="gameWrap">
+<div id="top"><div id="title">🇳🇬 AFRIVERSE</div><div id="money">₦ <span id="cash">250</span></div></div>
+<canvas id="game" width="960" height="600"></canvas>
+<div id="bottom">
+<div id="pad"><button id="up">▲</button><button id="left">◀</button><button id="down">▼</button><button id="right">▶</button></div>
+<div id="hint">Explore Lagos! Walk up to neighbours and press TALK. Use arrows or WASD.</div>
+<button id="work">DO A JOB<br>+₦50</button>
+</div></div>
+<script>
+(()=>{
+const c=document.getElementById('game'),x=c.getContext('2d'),W=960,H=600;
+let px=480,py=460,cash=250,msg='Welcome to AFRIVERSE!',msgUntil=Date.now()+2500;
+const keys={};let cashEl=document.getElementById('cash');
+const people=Array.from({length:19},(_,i)=>({x:35+(i*49)%880,y:[218,232,374,390,408,445][i%6],dx:(i%2?-.45:.45)*(1+(i%3)*.25),skin:['#754a35','#9a6548','#5b392d','#bd805b'][i%4],shirt:['#e6a63d','#287b62','#b94e3e','#e9d8ad','#426a9a'][i%5],name:['Amaka','Tunde','Zainab','Kelechi','Bisi','Chidi'][i%6]}));
+const cars=[{x:-150,y:276,v:2.0,type:'DANFO'},{x:1050,y:326,v:-1.5,type:'TAXI'},{x:-260,y:348,v:1.2,type:'CAR'},{x:1200,y:300,v:-1.0,type:'BUS'}];
+function rect(a,b,w,h,col){x.fillStyle=col;x.fillRect(a,b,w,h)}
+function text(t,a,b,size=14,col='#fff'){x.fillStyle=col;x.font=`bold ${size}px system-ui`;x.fillText(t,a,b)}
+function building(a,b,w,h,col,label){
+ rect(a,b,w,h,col);rect(a-5,b-9,w+10,12,'#744b36');
+ for(let yy=b+18;yy<b+h-18;yy+=32)for(let xx=a+12;xx<a+w-12;xx+=30){rect(xx,yy,18,19,'#8ed0d4');rect(xx+7,yy,2,19,'#e8d6ad')}
+ rect(a+w*.38,b+h-40,w*.24,40,'#59402e');text(label,a+7,b+h+14,12,'#fff5d8');
+}
+function palm(a,b){rect(a-3,b,6,32,'#795332');for(let i=0;i<7;i++){let ang=i*Math.PI/3.5;x.strokeStyle='#27764b';x.lineWidth=7;x.beginPath();x.moveTo(a,b);x.lineTo(a+Math.cos(ang)*34,b+Math.sin(ang)*22-17);x.stroke()}}
+function person(p,isPlayer=false){
+ x.fillStyle='#0003';x.beginPath();x.ellipse(p.x,p.y+16,10,4,0,0,7);x.fill();
+ x.fillStyle=isPlayer?'#6b402d':p.skin;x.beginPath();x.arc(p.x,p.y-7,7,0,7);x.fill();
+ rect(p.x-7,p.y,14,17,isPlayer?'#f0c34c':p.shirt);rect(p.x-6,p.y+16,5,10,'#293b53');rect(p.x+2,p.y+16,5,10,'#293b53');
+ if(isPlayer)text('YOU',p.x-12,p.y-20,10,'#fff');
+}
+function vehicle(v){let col=v.type==='DANFO'?'#e6c43a':v.type==='TAXI'?'#e7bd39':v.type==='BUS'?'#d65a3e':'#428b7a';
+ rect(v.x,v.y,100,34,col);rect(v.x+13,v.y+5,26,13,'#9bd3dc');rect(v.x+46,v.y+5,25,13,'#9bd3dc');rect(v.x+76,v.y+5,15,13,'#9bd3dc');
+ x.fillStyle='#20272a';x.beginPath();x.arc(v.x+20,v.y+34,8,0,7);x.arc(v.x+80,v.y+34,8,0,7);x.fill();
+ text(v.type,v.x+18,v.y+29,10,'#26322a');
+}
+function draw(){
+ rect(0,0,W,H,'#9bcf9e');
+ // neighbourhood blocks
+ building(24,35,150,145,'#d77e4c','FAMILY HOME');building(205,30,150,150,'#e8c06a','COMMUNITY');building(744,30,185,145,'#bd765c','HOTEL');
+ building(25,485,175,90,'#c88d5b','MARKET');building(745,480,185,95,'#dfb65d','CAFÉ');
+ // market stalls
+ for(let i=0;i<4;i++){let xx=235+i*118;rect(xx,165,85,52,['#b84e3f','#d8a63b','#397d5b','#a85c92'][i]);rect(xx,157,85,13,'#f1d08b');text(['FRUIT','FOOD','FABRIC','CRAFT'][i],xx+9,198,12)}
+ // streets and sidewalks
+ rect(0,250,W,125,'#555b5b');rect(0,245,W,7,'#d9c8a2');rect(0,375,W,7,'#d9c8a2');
+ for(let xx=10;xx<W;xx+=85)rect(xx,309,45,5,'#f4e4a9');
+ // zebra crossing
+ for(let xx=405;xx<555;xx+=25){rect(xx,253,13,29,'#f6edce');rect(xx,343,13,29,'#f6edce')}
+ palm(185,210);palm(700,215);palm(220,430);palm(710,430);
+ // road traffic
+ cars.forEach(vehicle);
+ // people and player
+ people.forEach(person);person({x:px,y:py},true);
+ // interaction prompt
+ let near=people.find(p=>Math.hypot(p.x-px,p.y-py)<42);
+ if(near)text('TAP TALK TO '+near.name.toUpperCase(),px-75,py-35,12,'#fff4a6');
+ if(Date.now()<msgUntil){rect(245,12,470,32,'#17382ee8');text(msg,260,34,15)}
+}
+function say(t){msg=t;msgUntil=Date.now()+2300}
+function move(dx,dy){px=Math.max(12,Math.min(W-12,px+dx));py=Math.max(205,Math.min(570,py+dy));draw()}
+window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(k==='e'||k==='t')talk()});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function talk(){let p=people.find(p=>Math.hypot(p.x-px,p.y-py)<55);say(p?`${p.name}: Welcome to our neighbourhood!`:'Walk closer to a neighbour to talk.')}
+document.getElementById('work').onclick=()=>{cash+=50;cashEl.textContent=cash;say('Job completed! You earned ₦50.')};
+[['up',0,-14],['down',0,14],['left',-14,0],['right',14,0]].forEach(([id,dx,dy])=>{let b=document.getElementById(id);b.addEventListener('pointerdown',e=>{e.preventDefault();move(dx,dy)})});
+c.addEventListener('pointerdown',e=>{let r=c.getBoundingClientRect(),tx=(e.clientX-r.left)*W/r.width,ty=(e.clientY-r.top)*H/r.height;px=tx;py=ty;draw()});
+function loop(){
+ if(keys.arrowup||keys.w)py-=2.3;if(keys.arrowdown||keys.s)py+=2.3;if(keys.arrowleft||keys.a)px-=2.3;if(keys.arrowright||keys.d)px+=2.3;
+ px=Math.max(10,Math.min(W-10,px));py=Math.max(200,Math.min(580,py));
+ people.forEach(p=>{p.x+=p.dx;if(p.x<8||p.x>952)p.dx*=-1});
+ cars.forEach(v=>{v.x+=v.v;if(v.v>0&&v.x>980)v.x=-130;if(v.v<0&&v.x< -140)v.x=980});
+ draw();requestAnimationFrame(loop);
+}
+loop();
+})();
+</script></body></html>
